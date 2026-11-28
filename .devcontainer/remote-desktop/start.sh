@@ -50,13 +50,27 @@ else
   echo "noVNC already listening."
 fi
 
-if curl -fsS --retry 5 --retry-connrefused \
-  --retry-delay 1 --max-time 5 \
-  http://127.0.0.1:6080/vnc.html \
-  -o /dev/null; then
+READY=0
+
+echo "Waiting for noVNC to become ready..."
+
+for attempt in {1..30}; do
+  if curl -fsS --max-time 2 -o /dev/null \
+    http://127.0.0.1:6080/vnc.html 2>/dev/null; then
+    READY=1
+    break
+  fi
+  sleep 1
+done
+
+if [ "$READY" -eq 1 ]; then
   echo "DESKTOP SERVICES ARE READY"
 else
-  echo "ERROR: noVNC health check failed."
+  echo "ERROR: noVNC failed to start."
+  echo "=== noVNC logs ==="
+  tail -30 "$HOME/.vnc/novnc.log" 2>/dev/null || true
+  echo "=== Listening ports ==="
+  ss -ltnp | grep -E '5901|6080' || true
   exit 1
 fi
 
